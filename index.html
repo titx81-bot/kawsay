@@ -136,6 +136,7 @@ input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;padding:0;accent-co
 .seg{background:var(--soft);color:var(--btx);border:1px solid var(--bd);box-shadow:none;padding:8px 15px;font-size:13px}
 .seg.on{background:linear-gradient(135deg,#C99770,#9a6b47);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(154,107,71,.35)}
 .hero-off .hero,.hero-off .hero *,.hero-off .hero::before,.hero-off .hero *::before{animation-play-state:paused!important}
+.seg[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -158,7 +159,7 @@ input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;padding:0;accent-co
 <div id="msg"></div>
 </div>
 <input id="q" placeholder="🔍 Buscar por personaje, ID, fandom o etiqueta">
-<div class="segs"><button type="button" class="seg on" data-v="">Todos</button><button type="button" class="seg" data-v="intro">✓ Con intro</button><button type="button" class="seg" data-v="nointro">✗ Sin intro</button><button type="button" class="seg" data-v="bz">💎 Boosters</button><button type="button" class="seg" data-v="inact">💤 Inactivos</button><button type="button" class="seg" data-v="warn">⚠ Con warns</button></div>
+<div class="segs"><button type="button" class="seg on" data-v="">Todos</button><button type="button" class="seg" data-v="intro">✓ Con intro</button><button type="button" class="seg" data-v="nointro">✗ Sin intro</button><button type="button" class="seg" data-v="bz">💎 Boosters</button><button type="button" class="seg" data-v="inact" hidden>💤 Inactivos</button><button type="button" class="seg" data-v="warn">⚠ Con warns</button></div>
 <div class="cnt" id="cnt"></div>
 <div id="list"></div>
 <div class="foot"><div id="seed"></div><button id="auth" class="edit">🔒 Solo para la owner</button></div>
@@ -191,7 +192,7 @@ function tagOf(i){return tagBy.get(i.u.trim())||"miembro"}
 function index(){
   byU=new Map();tagBy=new Map();
   items.forEach(j=>{const k=j.u.trim();let g=byU.get(k);if(!g)byU.set(k,g=[]);g.push(j);const x=TAGS.indexOf(j.t||"miembro");if(x>(tagBy.has(k)?TAGS.indexOf(tagBy.get(k)):0))tagBy.set(k,TAGS[x])});
-  items.forEach(j=>{j._h=[j.p,j.u,j.f,tagOf(j)].join(" ").toLowerCase()});
+  items.forEach(j=>{j._h=[j.p,j.f,tagOf(j)].join(" ").toLowerCase();j._ha=j._h+" "+j.u.toLowerCase()});
 }
 const SW={booster:1,admin:1,"co-owner":1,owner:1};
 function mkTag(role){const tg=document.createElement("em");tg.className="tag "+role;if(SW[role]){const sh=document.createElement("span");sh.className="sh";tg.append(sh)}tg.append(role);return tg}
@@ -229,7 +230,7 @@ function render(){
   const q=$("q").value.trim().toLowerCase();
   const grp=i=>byU.get(i.u.trim());
   const test={intro:g=>g.some(j=>j.intro),nointro:g=>!g.some(j=>j.intro),bz:g=>g.some(j=>j.bz),inact:g=>g.some(j=>j.inact),warn:g=>g.some(j=>(j.w||0)>0)};
-  const res=items.filter(i=>i._h.includes(q)&&[...fset].every(k=>test[k](grp(i))));
+  const res=items.filter(i=>(isAdmin?i._ha:i._h).includes(q)&&[...fset].every(k=>test[k](grp(i))));
   $("cnt").textContent=res.length+" de "+items.length+" roles";
   const box=$("list");box.textContent="";const frag=document.createDocumentFragment();
   const groups={};
@@ -254,12 +255,12 @@ function render(){
       const fd=document.createElement("span");fd.className="id";if(i.fi)fd.textContent="Ingreso: "+fmt(i.fi);
       const bo=same.some(j=>j.bz);
       if(bo)b.append(" ",mkTag("booster"));
-      t.append(b,s);if(i.fi)t.append(fd);t.append(l);
+      t.append(b);if(isAdmin)t.append(s);if(i.fi)t.append(fd);t.append(l);
       const wn=Math.max(0,...same.map(j=>j.w||0)),ia=same.some(j=>j.inact);
       const setU=async data=>{try{await Promise.all(same.map(j=>col.doc(j.id).update(data)))}catch(e){msg("No se pudo actualizar")}};
       const st=document.createElement("div");st.className="st";
       if(wn>0){const e=document.createElement("em");e.className="chip w"+wn;e.textContent="⚠ "+wn+(wn===1?" warn":" warns");st.append(e)}
-      if(ia){const e=document.createElement("em");e.className="chip inact";e.textContent="💤 Inactividad";st.append(e)}
+      if(ia&&isAdmin){const e=document.createElement("em");e.className="chip inact";e.textContent="💤 Inactividad";st.append(e)}
       if(st.childNodes.length)t.append(st);
       if(isAdmin){
         const md=document.createElement("div");md.className="mods";
@@ -379,6 +380,9 @@ $("add").onclick=async()=>{
 };
 function ui(){
   $("addcard").style.display=isAdmin?"":"none";
+  $("q").placeholder=isAdmin?"🔍 Buscar por personaje, ID, fandom o etiqueta":"🔍 Buscar por personaje, fandom o etiqueta";
+  segs.forEach(x=>{if(x.dataset.v==="inact")x.hidden=!isAdmin});
+  if(!isAdmin&&fset.has("inact")){fset.delete("inact");segs.forEach(x=>x.classList.toggle("on",x.dataset.v===""?fset.size===0:fset.has(x.dataset.v)))}
   $("auth").textContent=isAdmin?"Salir":"🔒 Solo para la owner";
   const sd=$("seed");sd.textContent="";
   if(isAdmin&&loaded&&!items.length){
