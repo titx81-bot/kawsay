@@ -173,7 +173,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getFirestore,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const firebaseConfig={apiKey:"AIzaSyAfQgUrcZXDFCafFnbQ2dzNwreqfjvx4k8",authDomain:"kawsay-79f2a.firebaseapp.com",projectId:"kawsay-79f2a",storageBucket:"kawsay-79f2a.firebasestorage.app",messagingSenderId:"652834277960",appId:"1:652834277960:web:339f60fb62cbed8902e67d"};
-const ADMIN="titx81@gmail.com";
+const ADMINS=["titx81@gmail.com","luc1f3r.d23@gmail.com"];
 const fapp=initializeApp(firebaseConfig),fdb=getFirestore(fapp),auth=getAuth(fapp);
 const col={doc:id=>({update:d=>updateDoc(doc(fdb,"roles",id),d),delete:()=>deleteDoc(doc(fdb,"roles",id))}),add:d=>addDoc(collection(fdb,"roles"),d)};
 let isAdmin=false,loaded=false;
@@ -404,7 +404,7 @@ $("auth").onclick=async()=>{
   try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){alert("No se pudo iniciar sesión")}
 };
 onAuthStateChanged(auth,u=>{
-  isAdmin=!!u&&u.email===ADMIN&&u.emailVerified;
+  isAdmin=!!u&&ADMINS.includes(u.email)&&u.emailVerified;
   if(u&&!u.isAnonymous&&!isAdmin){alert("Esta cuenta no tiene permisos de edición");signOut(auth)}
   ui();render();heal();
 });
