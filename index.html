@@ -153,11 +153,11 @@ input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;padding:0;accent-co
 <input id="u" placeholder="ID del usuario" inputmode="numeric">
 <input id="f" placeholder="Fandom (ej. Bleach)">
 <select id="t"></select>
+<select id="t2"></select>
 <div class="dtl">Fecha de ingreso</div>
 <input id="fi" type="date">
 <label class="intro"><input type="checkbox" id="ih">✓ Ya hizo su intro</label>
 <label class="intro"><input type="checkbox" id="bz">💎 Booster del server</label>
-<label class="intro"><input type="checkbox" id="edt">✎ Editor</label>
 <button id="add">Agregar</button>
 <div id="msg"></div>
 </div>
@@ -165,7 +165,7 @@ input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;padding:0;accent-co
 <div class="segs"><button type="button" class="seg on" data-v="">Todos</button><button type="button" class="seg" data-v="intro">✓ Con intro</button><button type="button" class="seg" data-v="nointro">✗ Sin intro</button><button type="button" class="seg" data-v="bz">💎 Boosters</button><button type="button" class="seg" data-v="inact" hidden>💤 Inactivos</button><button type="button" class="seg" data-v="warn">⚠ Con warns</button></div>
 <div class="cnt" id="cnt"></div>
 <div id="list"></div>
-<div class="foot"><div id="seed"></div><button id="auth" class="edit">🔒 Solo para la owner</button></div>
+<div class="foot"><div id="seed"></div><button id="auth" class="edit">🔒 Solo para Rukia y Till</button></div>
 </main>
 <div class="toast" id="toast"></div>
 <script type="module">
@@ -211,7 +211,13 @@ function heal(){
   });
   if(keys.length)bt.commit().then(()=>{keys.forEach(k=>healing.delete(k));msg("Etiquetas sincronizadas por ID ✓")}).catch(()=>keys.forEach(k=>healing.delete(k)));
 }
-function fill(s,v){TAGS.forEach(x=>{const e=document.createElement("option");e.value=x;e.textContent=x;s.append(e)});s.value=v||"miembro"}
+function fill(s,v,second){
+  const L=second?["",...TAGS.slice(1),"editor"]:[...TAGS,"editor"];
+  L.forEach(x=>{const e=document.createElement("option");e.value=x;e.textContent=x||"+ Segunda etiqueta (opcional)";s.append(e)});
+  s.value=v||(second?"":"miembro");
+}
+function pack(a,b){const l=[a,b].filter(Boolean);let rk="miembro";l.forEach(x=>{if(x!=="editor"&&TAGS.indexOf(x)>TAGS.indexOf(rk))rk=x});return{t:rk,ed:l.includes("editor")}}
+function unpack(rk,ed){rk=rk||"miembro";if(!ed)return[rk,""];return rk==="miembro"?["editor",""]:[rk,"editor"]}
 const $=id=>document.getElementById(id);
 let tt;const msg=t=>{const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("show"),3500)};
 const MES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
@@ -275,10 +281,7 @@ function render(){
         il.append(ic,"Inactividad");
         const bl=document.createElement("label");bl.className="intro"+(bo?" on":"");
         const bc=document.createElement("input");bc.type="checkbox";bc.checked=bo;bc.onchange=()=>setU({bz:bc.checked});
-        bl.append(bc,"Booster");
-        const el=document.createElement("label");el.className="intro"+(eds?" on":"");
-        const ec=document.createElement("input");ec.type="checkbox";ec.checked=eds;ec.onchange=()=>setU({ed:ec.checked});
-        el.append(ec,"Editor");md.append(mn,pl,il,bl,el);t.append(md);
+        bl.append(bc,"Booster");md.append(mn,pl,il,bl);t.append(md);
       }
       if(wn>=3){d.classList.add("out");const ex=document.createElement("div");ex.className="expel";ex.textContent="🚫 Este usuario será expulsado";t.append(ex)}
       const x=document.createElement("button");x.className="del";x.textContent="Eliminar usuario";
@@ -318,7 +321,9 @@ function render(){
         const info=document.createElement("div");info.className="id";info.style.marginBottom="8px";info.textContent="ID: "+i.u;
         const ip=document.createElement("input");ip.value=i.p;ip.placeholder="Personaje";
         const iff=document.createElement("input");iff.value=i.f;iff.placeholder="Fandom";
-        const sel=document.createElement("select");fill(sel,tagOf(i));
+        const eds0=byU.get(i.u.trim()).some(j=>j.ed),[v1,v2]=unpack(tagOf(i),eds0);
+        const sel=document.createElement("select");fill(sel,v1);
+        const sel2=document.createElement("select");fill(sel2,v2,true);
         const dl=document.createElement("div");dl.className="dtl";dl.textContent="Fecha de ingreso";
         const dt=document.createElement("input");dt.type="date";dt.value=i.fi||"";
         const err=document.createElement("div");err.className="err";
@@ -335,13 +340,14 @@ function render(){
           try{
             const otros=items.filter(j=>j.id!==i.id&&j.u.trim()===i.u.trim());
             const bt=writeBatch(fdb);
-            bt.update(doc(fdb,"roles",i.id),{p,f,t:sel.value,fi:dt.value});
-            otros.forEach(j=>{if((j.t||"miembro")!==sel.value)bt.update(doc(fdb,"roles",j.id),{t:sel.value})});
+            const pk=pack(sel.value,sel2.value);
+            bt.update(doc(fdb,"roles",i.id),{p,f,t:pk.t,ed:pk.ed,fi:dt.value});
+            otros.forEach(j=>{if((j.t||"miembro")!==pk.t||!!j.ed!==pk.ed)bt.update(doc(fdb,"roles",j.id),{t:pk.t,ed:pk.ed})});
             await bt.commit();
             msg(otros.length?"Rol actualizado ✓ · etiqueta aplicada a todos los roles del ID":"Rol actualizado ✓")}
           catch(e){ok.disabled=false;err.textContent="No se pudo guardar"}
         };
-        d.append(info,ip,iff,sel,dl,dt,ok,no,err);
+        d.append(info,ip,iff,sel,sel2,dl,dt,ok,no,err);
       };
       const bx=document.createElement("div");bx.className="btns";const xr=document.createElement("button");xr.className="del";xr.textContent="Eliminar rol";
       xr.onclick=async()=>{xr.disabled=true;try{await col.doc(i.id).delete()}catch(e){xr.disabled=false;msg("No se pudo eliminar")}};
@@ -352,7 +358,7 @@ function render(){
   box.append(frag);
 }
 const fset=new Set();
-fill($("t"));$("fi").value=today();let qt;$("q").oninput=()=>{clearTimeout(qt);qt=setTimeout(render,90)};
+fill($("t"));fill($("t2"),"",true);$("fi").value=today();let qt;$("q").oninput=()=>{clearTimeout(qt);qt=setTimeout(render,90)};
 const segs=[...document.querySelectorAll(".seg")];
 segs.forEach(b=>b.onclick=()=>{
   const v=b.dataset.v;
@@ -362,8 +368,8 @@ segs.forEach(b=>b.onclick=()=>{
   segs.forEach(x=>x.classList.toggle("on",x.dataset.v===""?fset.size===0:fset.has(x.dataset.v)));
   render();
 });
-let tTouched=false;$("t").onchange=()=>{tTouched=true};
-$("u").oninput=()=>{tTouched=false;const k=$("u").value.trim();const ex=k&&items.find(j=>j.u.trim()===k);if(ex)$("t").value=tagOf(ex)};
+let tTouched=false;$("t").onchange=$("t2").onchange=()=>{tTouched=true};
+$("u").oninput=()=>{tTouched=false;const k=$("u").value.trim();const ex=k&&items.find(j=>j.u.trim()===k);if(ex){const [a,b]=unpack(tagOf(ex),byU.get(ex.u.trim()).some(j=>j.ed));$("t").value=a;$("t2").value=b}};
 $("add").onclick=async()=>{
   const p=$("p").value.trim(),u=$("u").value.trim(),f=$("f").value.trim(),t0=$("t").value,fi=$("fi").value||today();
   if(!p||!u||!f){msg("Llena los tres campos");return}
@@ -371,11 +377,11 @@ $("add").onclick=async()=>{
   const n=s=>s.trim().toLowerCase();
   const mine=items.filter(i=>i.u.trim()===u);
   if(mine.length>=2){msg("Este usuario ya tiene 2 roles: "+mine.map(i=>i.p+" ("+i.f+")").join(", "));return}
-  const t=(mine.length&&!tTouched)?tagOf(mine[0]):t0;
+  const pk=(mine.length&&!tTouched)?{t:tagOf(mine[0]),ed:mine.some(j=>j.ed)}:pack(t0,$("t2").value);const t=pk.t;
   const dup=items.find(i=>n(i.p)===n(p)&&n(i.f)===n(f));
   if(dup){msg("¡Este rol ya está ocupado! "+dup.p+" ("+dup.f+") lo tiene el ID "+dup.u);return}
   try{
-    const bzv=$("bz").checked||mine.some(j=>j.bz),edv=$("edt").checked||mine.some(j=>j.ed),iv=$("ih").checked||mine.some(j=>j.intro);
+    const bzv=$("bz").checked||mine.some(j=>j.bz),edv=pk.ed||mine.some(j=>j.ed),iv=$("ih").checked||mine.some(j=>j.intro);
     const bt=writeBatch(fdb);
     bt.set(doc(collection(fdb,"roles")),{p,u,f,t,fi,bz:bzv,ed:edv,intro:iv,w:Math.max(0,...mine.map(j=>j.w||0)),inact:mine.some(j=>j.inact)});
     mine.forEach(j=>{if((j.t||"miembro")!==t)bt.update(doc(fdb,"roles",j.id),{t})});
@@ -383,7 +389,7 @@ $("add").onclick=async()=>{
     if(bzv)await Promise.all(mine.filter(j=>!j.bz).map(j=>col.doc(j.id).update({bz:true})));
     if(edv)await Promise.all(mine.filter(j=>!j.ed).map(j=>col.doc(j.id).update({ed:true})));
     if(iv)await Promise.all(mine.filter(j=>!j.intro).map(j=>col.doc(j.id).update({intro:true})));
-    $("p").value=$("u").value=$("f").value="";$("t").value="miembro";tTouched=false;$("fi").value=today();$("bz").checked=false;$("edt").checked=false;$("ih").checked=false;msg("Agregado ✓");
+    $("p").value=$("u").value=$("f").value="";$("t").value="miembro";$("t2").value="";tTouched=false;$("fi").value=today();$("bz").checked=false;$("ih").checked=false;msg("Agregado ✓");
   }catch(e){msg("No se pudo guardar")}
 };
 function ui(){
@@ -391,7 +397,7 @@ function ui(){
   $("q").placeholder=isAdmin?"🔍 Buscar por personaje, ID, fandom o etiqueta":"🔍 Buscar por personaje, fandom o etiqueta";
   segs.forEach(x=>{if(x.dataset.v==="inact")x.hidden=!isAdmin});
   if(!isAdmin&&fset.has("inact")){fset.delete("inact");segs.forEach(x=>x.classList.toggle("on",x.dataset.v===""?fset.size===0:fset.has(x.dataset.v)))}
-  $("auth").textContent=isAdmin?"Salir":"🔒 Solo para la owner";
+  $("auth").textContent=isAdmin?"Salir":"🔒 Solo para Rukia y Till";
   const sd=$("seed");sd.textContent="";
   if(isAdmin&&loaded&&!items.length){
     const b=document.createElement("button");b.textContent="Importar roles anteriores ("+SEED.length+")";
