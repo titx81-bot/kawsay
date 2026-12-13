@@ -139,6 +139,7 @@ input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;padding:0;accent-co
 .seg.on{background:linear-gradient(135deg,#C99770,#9a6b47);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(154,107,71,.35)}
 .hero-off .hero,.hero-off .hero *,.hero-off .hero::before,.hero-off .hero *::before{animation-play-state:paused!important}
 .seg[hidden]{display:none}
+.xrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}.xrow[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -163,6 +164,7 @@ input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;padding:0;accent-co
 </div>
 <input id="q" placeholder="🔍 Buscar por personaje, ID, fandom o etiqueta">
 <div class="segs"><button type="button" class="seg on" data-v="">Todos</button><button type="button" class="seg" data-v="intro">✓ Con intro</button><button type="button" class="seg" data-v="nointro">✗ Sin intro</button><button type="button" class="seg" data-v="bz">💎 Boosters</button><button type="button" class="seg" data-v="inact" hidden>💤 Inactivos</button><button type="button" class="seg" data-v="warn">⚠ Con warns</button></div>
+<div class="xrow" id="xrow" hidden><button type="button" id="exp" class="edit">📥 Exportar CSV</button><button type="button" id="bak" class="edit">💾 Copia de seguridad</button></div>
 <div class="cnt" id="cnt"></div>
 <div id="list"></div>
 <div class="foot"><div id="seed"></div><button id="auth" class="edit">🔒 Solo para Rukia y Till</button></div>
@@ -392,7 +394,29 @@ $("add").onclick=async()=>{
     $("p").value=$("u").value=$("f").value="";$("t").value="miembro";$("t2").value="";tTouched=false;$("fi").value=today();$("bz").checked=false;$("ih").checked=false;msg("Agregado ✓");
   }catch(e){msg("No se pudo guardar")}
 };
+function dl(name,mime,text){
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+$("exp").onclick=()=>{
+  if(!isAdmin||!items.length){msg("No hay nada que exportar");return}
+  const esc=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const head=["Personaje","Fandom","ID","Etiqueta","Editor","Booster","Hizo su intro","Warns","Inactividad","Fecha de ingreso"];
+  const rows=[...items].sort((a,b)=>(a.f||"").localeCompare(b.f||"")||(a.p||"").localeCompare(b.p||"")).map(j=>{
+    const g=byU.get(j.u.trim())||[j],si=x=>x?"Sí":"No";
+    return [j.p,j.f,'="'+j.u.trim()+'"',tagOf(j),si(g.some(x=>x.ed)),si(g.some(x=>x.bz)),si(g.some(x=>x.intro)),Math.max(0,...g.map(x=>x.w||0)),si(g.some(x=>x.inact)),j.fi||""].map(esc).join(",");
+  });
+  dl("kawsay-roles-"+today()+".csv","text/csv;charset=utf-8","\ufeff"+[head.map(esc).join(","),...rows].join("\r\n"));
+  msg("Exportado ✓");
+};
+$("bak").onclick=()=>{
+  if(!isAdmin||!items.length){msg("No hay nada que exportar");return}
+  const data=items.map(({id,p,u,f,t,fi,bz,ed,intro,w,inact})=>({id,p,u,f,t,fi,bz,ed,intro,w,inact}));
+  dl("kawsay-respaldo-"+today()+".json","application/json",JSON.stringify(data,null,2));
+  msg("Copia de seguridad guardada ✓");
+};
 function ui(){
+  $("xrow").hidden=!isAdmin;
   $("addcard").style.display=isAdmin?"":"none";
   $("q").placeholder=isAdmin?"🔍 Buscar por personaje, ID, fandom o etiqueta":"🔍 Buscar por personaje, fandom o etiqueta";
   segs.forEach(x=>{if(x.dataset.v==="inact")x.hidden=!isAdmin});
