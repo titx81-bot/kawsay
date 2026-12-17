@@ -204,6 +204,8 @@ button.snk-x{padding:4px 10px;font-size:14px;background:linear-gradient(#ff6b6b,
 .snk-pad [data-d=l]{grid-column:1;grid-row:2}
 .snk-pad [data-d=d]{grid-column:2;grid-row:2}
 .snk-pad [data-d=r]{grid-column:3;grid-row:2}
+.snk-e{margin:0 0 10px;padding:6px 10px;border-radius:999px;text-align:center;font:700 13px 'Fredoka','Nunito',sans-serif;letter-spacing:.3px;color:#17381a;background:linear-gradient(135deg,#FFE45C,#FFCB05);border:2px solid #17381a;box-shadow:0 3px 0 #17381a}
+.snk-e a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .snk-h{margin:10px 0 0;text-align:center;font-size:12px;font-weight:700;color:#e2ffc2}
 @media (hover:hover) and (pointer:fine){.snk-pad{display:none}}
 </style>
@@ -557,6 +559,7 @@ function build(){
   box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","Juego del gusanito");
   box.innerHTML='<div class="snk-box" tabindex="-1">'
     +'<div class="snk-top"><span>🍎 <b id="snk-s">0</b></span><span>Récord <b id="snk-b">0</b></span><button type="button" class="snk-x" aria-label="Cerrar">✕</button></div>'
+    +'<p class="snk-e">¡Lo encontraste! 🐛 Easter egg hecho por <a href="https://discord.com/users/1129968719326613564" target="_blank" rel="noopener noreferrer">Rukia</a></p>'
     +'<canvas aria-label="Tablero del gusanito"></canvas>'
     +'<div class="snk-pad"><button type="button" data-d="u" aria-label="Arriba">▲</button><button type="button" data-d="l" aria-label="Izquierda">◀</button><button type="button" data-d="d" aria-label="Abajo">▼</button><button type="button" data-d="r" aria-label="Derecha">▶</button></div>'
     +'<p class="snk-h">Flechas o WASD · Espacio pausa · Esc sale</p></div>';
