@@ -188,6 +188,24 @@ input[type=checkbox]:disabled{cursor:default}
 @keyframes catch{0%{transform:scale(.5) translateY(-14px);box-shadow:0 0 0 2.5px var(--edge)}18%{transform:scale(1.18) translateY(0)}30%{transform:rotate(-28deg)}45%{transform:rotate(24deg)}60%{transform:rotate(-14deg)}72%{transform:rotate(8deg);box-shadow:0 0 0 2.5px var(--edge),0 0 0 0 rgba(255,203,5,.95)}84%,100%{transform:none;box-shadow:0 0 0 2.5px var(--edge),0 0 0 16px rgba(255,203,5,0)}}
 @keyframes lblpop{40%{transform:scale(1.08)}}
 @keyframes ring{0%{transform:scale(.3);opacity:1}100%{transform:scale(3.2);opacity:0}}
+/* ---- huevo de pascua: gusanito ---- */
+.no{cursor:default;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.snk{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,20,10,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:none;overscroll-behavior:contain}
+.snk[hidden]{display:none}
+.snk-box{width:min(100%,360px);padding:12px;border-radius:26px;border:3px solid #17381a;background:linear-gradient(165deg,#6cc13a,#2f7d22 55%,#1f5c18);color:#fff;box-shadow:inset 0 3px 0 rgba(255,255,255,.35),0 8px 0 #0f2e12,0 18px 30px rgba(0,0,0,.4);outline:none;animation:fadeUp .35s both}
+.snk-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;font:400 10px 'Press Start 2P',monospace;color:#e2ffc2;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.snk-top b{font-weight:400;color:#fff}
+.snk-top span:nth-child(2){margin-left:auto}
+button.snk-x{padding:4px 10px;font-size:14px;background:linear-gradient(#ff6b6b,#d81f1f);border-color:#5a0f0f;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 3px 0 #5a0f0f}
+.snk canvas{display:block;width:100%;height:auto;aspect-ratio:1;border:4px solid #17381a;border-radius:14px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.2);touch-action:none;cursor:pointer}
+.snk-pad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,50px);gap:8px;justify-content:center;margin-top:12px}
+.snk-pad button{padding:0;font-size:20px;line-height:1}
+.snk-pad [data-d=u]{grid-column:2}
+.snk-pad [data-d=l]{grid-column:1;grid-row:2}
+.snk-pad [data-d=d]{grid-column:2;grid-row:2}
+.snk-pad [data-d=r]{grid-column:3;grid-row:2}
+.snk-h{margin:10px 0 0;text-align:center;font-size:12px;font-weight:700;color:#e2ffc2}
+@media (hover:hover) and (pointer:fine){.snk-pad{display:none}}
 </style>
 </head>
 <body>
@@ -519,6 +537,180 @@ function go(){
 }
 mp.onclick=go;
 mp.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}};
+})();
+</script>
+<script>
+(function(){
+"use strict";
+/* Huevo de pascua: el gusanito. Se abre con el código Konami (↑↑↓↓←→←→ B A)
+   o tocando 5 veces seguidas el "Nº 011". No usa Firebase ni toca permisos. */
+const N=15,C=20,S=N*C,KEY="metapod-snake-best";
+const DIR={ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1],ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0]};
+const dpr=Math.min(window.devicePixelRatio||1,2);
+let box,cv,cx,eS,eB;
+let state="ready",snake=[],dir={x:1,y:0},qd=[],apple=null,gold=null,goldEnd=0,score=0,best=0,speed=140,tm=0,back=null;
+let col={scr:"#d4efa6",tx:"#1a3410"};
+try{best=parseInt(localStorage.getItem(KEY),10)||0}catch(_){}
+
+function build(){
+  box=document.createElement("div");box.className="snk";box.hidden=true;
+  box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","Juego del gusanito");
+  box.innerHTML='<div class="snk-box" tabindex="-1">'
+    +'<div class="snk-top"><span>🍎 <b id="snk-s">0</b></span><span>Récord <b id="snk-b">0</b></span><button type="button" class="snk-x" aria-label="Cerrar">✕</button></div>'
+    +'<canvas aria-label="Tablero del gusanito"></canvas>'
+    +'<div class="snk-pad"><button type="button" data-d="u" aria-label="Arriba">▲</button><button type="button" data-d="l" aria-label="Izquierda">◀</button><button type="button" data-d="d" aria-label="Abajo">▼</button><button type="button" data-d="r" aria-label="Derecha">▶</button></div>'
+    +'<p class="snk-h">Flechas o WASD · Espacio pausa · Esc sale</p></div>';
+  document.body.appendChild(box);
+  cv=box.querySelector("canvas");cv.width=S*dpr;cv.height=S*dpr;cx=cv.getContext("2d");cx.scale(dpr,dpr);
+  eS=box.querySelector("#snk-s");eB=box.querySelector("#snk-b");
+  box.querySelector(".snk-x").onclick=close;
+  box.addEventListener("click",e=>{if(e.target===box)close()});
+  box.querySelectorAll(".snk-pad button").forEach(b=>b.addEventListener("pointerdown",e=>{
+    e.preventDefault();const m={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]}[b.dataset.d];press(m[0],m[1]);
+  }));
+  cv.addEventListener("click",()=>{if(state==="run")return;go()});
+  let t0=null;
+  cv.addEventListener("touchstart",e=>{const t=e.changedTouches[0];t0={x:t.clientX,y:t.clientY}},{passive:true});
+  cv.addEventListener("touchend",e=>{
+    if(!t0)return;const t=e.changedTouches[0],dx=t.clientX-t0.x,dy=t.clientY-t0.y;t0=null;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+    if(Math.abs(dx)>Math.abs(dy))press(dx>0?1:-1,0);else press(0,dy>0?1:-1);
+  },{passive:true});
+}
+
+function free(){
+  const used=new Set(snake.map(s=>s.x+","+s.y));
+  if(apple)used.add(apple.x+","+apple.y);if(gold)used.add(gold.x+","+gold.y);
+  const f=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!used.has(x+","+y))f.push({x,y});
+  return f.length?f[Math.floor(Math.random()*f.length)]:null;
+}
+function reset(){
+  snake=[{x:7,y:7},{x:6,y:7},{x:5,y:7}];dir={x:1,y:0};qd=[];gold=null;apple=null;
+  score=0;speed=140;state="ready";apple=free();ui();draw();
+}
+function ui(){eS.textContent=score;eB.textContent=Math.max(best,score)}
+function loop(){clearTimeout(tm);tm=setTimeout(()=>{if(state!=="run")return;step();draw();if(state==="run")loop()},speed)}
+function go(){
+  if(state==="over")reset();
+  if(state==="ready"||state==="pause"){state="run";draw();loop()}
+}
+function pause(){if(state==="run"){state="pause";clearTimeout(tm);draw()}else if(state==="pause")go()}
+function press(dx,dy){
+  if(state==="over"||state==="pause")return;
+  const last=qd.length?qd[qd.length-1]:dir;
+  if((dx===-last.x&&dy===-last.y)||(dx===last.x&&dy===last.y)){if(state==="ready")go();return}
+  if(qd.length<2)qd.push({x:dx,y:dy});
+  if(state==="ready")go();
+}
+function end(msg){
+  state="over";clearTimeout(tm);
+  if(score>best){best=score;try{localStorage.setItem(KEY,String(best))}catch(_){}}
+  ui();draw(msg);
+  try{navigator.vibrate&&navigator.vibrate(90)}catch(_){}
+}
+function step(){
+  if(qd.length)dir=qd.shift();
+  if(gold&&Date.now()>goldEnd)gold=null;
+  const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  const eat=apple&&h.x===apple.x&&h.y===apple.y,gEat=gold&&h.x===gold.x&&h.y===gold.y;
+  const body=(eat||gEat)?snake:snake.slice(0,-1);
+  if(h.x<0||h.y<0||h.x>=N||h.y>=N||body.some(s=>s.x===h.x&&s.y===h.y)){end();return}
+  snake.unshift(h);
+  if(eat){
+    score++;apple=null;apple=free();speed=Math.max(70,speed-3);
+    if(score%5===0&&!gold){gold=free();goldEnd=Date.now()+6000}
+  }else if(gEat){score+=3;gold=null;speed=Math.max(70,speed-3)}
+  else snake.pop();
+  if(!apple){end("¡GANASTE!");return}
+  ui();
+}
+
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
+function drawApple(p,golden){
+  const x=p.x*C+C/2,y=p.y*C+C/2+1;
+  cx.lineWidth=2;cx.strokeStyle="#17381a";
+  cx.beginPath();cx.arc(x,y,7.5,0,7);cx.fillStyle=golden?"#FFCB05":"#e23b3b";cx.fill();cx.stroke();
+  cx.beginPath();cx.arc(x-2.5,y-2.5,1.8,0,7);cx.fillStyle="rgba(255,255,255,.75)";cx.fill();
+  cx.beginPath();cx.moveTo(x,y-7);cx.quadraticCurveTo(x+1,y-11,x+3,y-12);cx.stroke();
+  cx.beginPath();cx.ellipse(x+4.5,y-9,3.6,2,-.5,0,7);cx.fillStyle="#6fae2f";cx.fill();cx.stroke();
+}
+function draw(msg){
+  if(!cx)return;
+  cx.clearRect(0,0,S,S);cx.fillStyle=col.scr;cx.fillRect(0,0,S,S);
+  cx.fillStyle="rgba(0,0,0,.055)";
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if((x+y)%2)cx.fillRect(x*C,y*C,C,C);
+  if(apple)drawApple(apple,false);
+  if(gold&&(goldEnd-Date.now()>2000||Math.floor(Date.now()/150)%2))drawApple(gold,true);
+  for(let i=snake.length-1;i>=0;i--){
+    const s=snake[i];
+    rr(s.x*C+1.5,s.y*C+1.5,C-3,C-3,i?5:7);
+    cx.fillStyle=i===0?"#8fd14a":(i%2?"#6fae2f":"#7dbf3a");cx.fill();
+    cx.lineWidth=2;cx.strokeStyle="#17381a";cx.stroke();
+    if(i){cx.beginPath();cx.moveTo(s.x*C+5,s.y*C+C/2);cx.lineTo(s.x*C+C-5,s.y*C+C/2);cx.strokeStyle="rgba(23,56,26,.35)";cx.lineWidth=1.5;cx.stroke()}
+  }
+  const h=snake[0];
+  if(h){
+    const hx=h.x*C+C/2,hy=h.y*C+C/2,fx=dir.x*3,fy=dir.y*3,px=-dir.y*4.2,py=dir.x*4.2;
+    [[1],[-1]].forEach(([k])=>{
+      const ex=hx+fx+px*k,ey=hy+fy+py*k;
+      cx.beginPath();cx.arc(ex,ey,3.2,0,7);cx.fillStyle="#fff";cx.fill();cx.lineWidth=1.3;cx.strokeStyle="#17381a";cx.stroke();
+      cx.beginPath();cx.arc(ex+dir.x*1.2,ey+dir.y*1.2,1.5,0,7);cx.fillStyle="#17381a";cx.fill();
+    });
+  }
+  let l1=msg||"",l2="";
+  if(state==="ready"){l1="¡A COMER!";l2="Flecha o desliza"}
+  else if(state==="pause"){l1="PAUSA";l2="Espacio para seguir"}
+  else if(state==="over"){l1=msg||"GAME OVER";l2="Toca para reintentar"}
+  if(l1&&state!=="run"){
+    cx.fillStyle="rgba(8,20,10,.55)";cx.fillRect(0,0,S,S);
+    cx.textAlign="center";cx.fillStyle="#fff";cx.shadowColor="rgba(0,0,0,.5)";cx.shadowBlur=0;cx.shadowOffsetY=2;
+    cx.font="16px 'Press Start 2P',monospace";cx.fillText(l1,S/2,S/2-4);
+    cx.font="9px 'Press Start 2P',monospace";cx.fillText(l2,S/2,S/2+22);
+    if(state==="over")cx.fillText("🍎 "+score,S/2,S/2+48);
+    cx.shadowOffsetY=0;
+  }
+}
+
+function open(){
+  if(!box)build();
+  if(!box.hidden)return;
+  const cs=getComputedStyle(document.documentElement);
+  col.scr=cs.getPropertyValue("--scr").trim()||col.scr;col.tx=cs.getPropertyValue("--scrtx").trim()||col.tx;
+  back=document.activeElement;
+  document.documentElement.style.overflow="hidden";
+  box.hidden=false;reset();
+  box.querySelector(".snk-box").focus({preventScroll:true});
+}
+function close(){
+  if(!box||box.hidden)return;
+  clearTimeout(tm);state="ready";box.hidden=true;
+  document.documentElement.style.overflow="";
+  if(back&&back.focus)try{back.focus({preventScroll:true})}catch(_){}
+}
+
+/* ---- disparadores ---- */
+const KON=["ArrowUp","ArrowUp","ArrowDown","ArrowDown","ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"];
+let ki=0;
+document.addEventListener("keydown",e=>{
+  if(box&&!box.hidden){
+    if(e.key==="Escape"){e.preventDefault();close();return}
+    if(DIR[e.key]){e.preventDefault();press(DIR[e.key][0],DIR[e.key][1]);return}
+    if(e.key===" "||e.key==="p"||e.key==="P"){e.preventDefault();if(state==="ready"||state==="over")go();else pause();return}
+    if(e.key==="Enter"){e.preventDefault();if(state!=="run")go()}
+    return;
+  }
+  const t=e.target,tag=t&&t.tagName;
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"||(t&&t.isContentEditable)){ki=0;return}
+  const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(k===KON[ki]){ki++;if(ki===KON.length){ki=0;open()}}
+  else ki=(k===KON[0])?1:0;
+});
+const no=document.querySelector(".no");let taps=0,tapT=0;
+if(no)no.addEventListener("click",()=>{
+  const n=Date.now();taps=(n-tapT<1500)?taps+1:1;tapT=n;
+  if(taps>=5){taps=0;open()}
+});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&state==="run")pause()});
 })();
 </script>
 </body>
